@@ -11021,7 +11021,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 </script>
 <script>
 "use strict";
-const VER = "2026-11-30c";
+const VER = "2026-11-30d";
 const LS_KEY = "hinban_pile_v2";
 const MAX_BLOCKS = 15;
 
@@ -12991,6 +12991,27 @@ function tableSheet(st, widths, rows, opt = {}){
   const views = '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>';
   return sheetXml(widths, out, {views, tail: XL_PRINT(true)});
 }
+/* ---------- 品番順（山清報告書・全便 山積みExcel）：JHから始まる → Hから始まる → それ以外 ----------
+   JH・H：数字のかたまりごとに数の大きさで比べる（JH001-000260-2 → JH001-001810-1 → JH002… → JH341…）。
+   それ以外：文字の順（辞書順。244410 は 44410 より前）。 */
+function partRank(p){ p = String(p || "").toUpperCase(); return p.startsWith("JH") ? 0 : p.startsWith("H") ? 1 : 2; }
+function naturalCmp(a, b){
+  const x = String(a).match(/\d+|\D+/g) || [], y = String(b).match(/\d+|\D+/g) || [];
+  for(let i = 0; i < Math.min(x.length, y.length); i++){
+    if(x[i] === y[i]) continue;
+    const dx = /^\d/.test(x[i]), dy = /^\d/.test(y[i]);
+    if(dx && dy){ const d = Number(x[i]) - Number(y[i]); if(d) return d; if(x[i].length !== y[i].length) return x[i].length - y[i].length; continue; }
+    return x[i] < y[i] ? -1 : 1;
+  }
+  return x.length - y.length;
+}
+function partCmp(a, b){
+  a = String(a || "").toUpperCase(); b = String(b || "").toUpperCase();
+  const ra = partRank(a), rb = partRank(b);
+  if(ra !== rb) return ra - rb;
+  if(ra < 2) return naturalCmp(a, b);
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 function exportForm(){
   const {summary, history} = exportData();
   const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -13010,6 +13031,7 @@ function exportForm(){
   }
   const pages = [];
   for(const g of groups.values()){
+    g.sort((a, b) => partCmp(a[2], b[2]));                // 品番順（JH → H → その他）
     const gQty = g.reduce((a, r) => a + r[4], 0);
     for(let s0 = 0; s0 < g.length; s0 += PER * 2)
       pages.push({date:g[0][0], bin:g[0][1], items:g.slice(s0, s0 + PER * 2), gParts:g.length, gQty});
@@ -13099,7 +13121,7 @@ function exportAllBins(){
     p.byBin[bin] = (p.byBin[bin] || 0) + (r.cap || 1); p.boxes++; p.pieces += r.cap || 1;
     parts.set(r.part, p);
   }
-  const list = [...parts.entries()].sort((a, b) => String(PART_CODES.get(a[0]) || "~").localeCompare(String(PART_CODES.get(b[0]) || "~"), "ja", {numeric:true}) || a[0].localeCompare(b[0]));
+  const list = [...parts.entries()].sort((a, b) => partCmp(a[0], b[0]));
   const head = ["コード","品番",...bins.map(b => binLabel(b) + "（個）"),"合計 箱数","合計 出荷数(個)"];
   const rows = [head, ...list.map(([part, p]) => [PART_CODES.get(part) || null, part, ...bins.map(b => p.byBin[b] || null), p.boxes, p.pieces])];
   const sum = i => list.reduce((a, [, p]) => a + (i === "boxes" ? p.boxes : i === "pieces" ? p.pieces : (p.byBin[i] || 0)), 0);
