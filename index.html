@@ -564,6 +564,8 @@ body{border-top:10px solid var(--accent);transition:border-color .25s}
     <fieldset class="soundSettings manual" id="manualSheet">
       <legend>使い方手順書</legend>
       <div class="halfBanner">⚠ QRを読み込むときは、必ず「半角」にする<small>全角・日本語入力のままだと、品番が住所などに変わり、正しく数えられません。</small></div>
+      <div class="row"><button type="button" id="bManualDl" class="bigBtn">📄 手順書をダウンロード（HTML）</button></div>
+      <p class="note">保存したファイルは、ネットがなくてもブラウザで開けます。印刷やPDF保存もできます。</p>
 
       <h3>0. 最初に（タブレットのキーボード設定は2つ）</h3>
       <ol>
@@ -623,6 +625,7 @@ body{border-top:10px solid var(--accent);transition:border-color .25s}
 
       <h3>6. 日付が変わったとき</h3>
       <ul>
+        <li>この手順書は、上の「📄 手順書をダウンロード（HTML）」でファイルに保存できます。現場に置いたり、印刷したりできます。</li>
         <li><b>オフラインで使う：</b>最初に1回、ネットにつながる場所でツールのURLを開きます。右上に「✔ オフライン対応」と出れば、そのあとはネットがなくても同じURLで開けます（ブラウザの「ホーム画面に追加」もできます）。</li>
         <li><b>更新するとき：</b>ネットにつながる場所でツールを開きます。新しい版が自動で入り、「ver ○○ に更新しました」と出ます。読取データと品番一覧はそのまま残ります。</li>
         <li>24時を過ぎると、読取データをExcelに保存してから、自動でクリアします。品番一覧は消えません。</li>
@@ -11018,7 +11021,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 </script>
 <script>
 "use strict";
-const VER = "2026-11-26a";
+const VER = "2026-11-30a";
 const LS_KEY = "hinban_pile_v2";
 const MAX_BLOCKS = 15;
 
@@ -13443,6 +13446,30 @@ window.addEventListener("focus", restoreScannerFocus);
 document.addEventListener("visibilitychange", () => { if(!document.hidden) restoreScannerFocus(); });
 if(scanHold) $("bAcknowledgeNG").focus();
 else ($("scanBin").value ? $("bStartScan") : $("scanBin")).focus();
+
+/* ---------- 使い方手順書をHTMLファイルでダウンロード（2026-11-30a） ---------- */
+function manualHtml(){
+  const box = $("manualSheet").cloneNode(true);
+  box.querySelectorAll("#bManualDl").forEach(b => b.closest(".row")?.remove());
+  box.querySelectorAll("p.note").forEach(n => { if(n.textContent.includes("保存したファイルは")) n.remove(); });
+  box.querySelector("legend")?.remove();
+  const css = [...document.styleSheets].flatMap(sh => { try{ return [...sh.cssRules]; }catch(e){ return []; } })
+    .filter(r => r.selectorText && /(^|[\s,])(:root|\.manual|\.halfBanner)/.test(r.selectorText)).map(r => r.cssText).join("\n");
+  const today = localDateISO();
+  return "<!doctype html>\n<html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
+    "<title>山清工業㈱生産数集計 使い方手順書 ver " + VER + "</title><style>" +
+    "body{font-family:system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;margin:0;background:#fff;color:#1d2321}" +
+    ".page{max-width:900px;margin:0 auto;padding:16px}h1{font-size:1.5rem;margin:0 0 4px}.meta{color:#66706b;font-size:.9rem;margin-bottom:12px}" +
+    "@media print{.page{max-width:none;padding:0}h3{break-after:avoid}li{break-inside:avoid}}\n" + css + "</style></head><body><div class=\"page\">" +
+    "<h1>山清工業㈱生産数集計　使い方手順書</h1><div class=\"meta\">ツール ver " + VER + "　／　保存日 " + today + "</div>" +
+    "<div class=\"manual\">" + box.innerHTML + "</div></div></body></html>";
+}
+$("bManualDl").addEventListener("click", () => {
+  try{
+    download(new Blob([manualHtml()], {type:"text/html;charset=utf-8"}), "使い方手順書_ver" + VER + ".html");
+    toast("使い方手順書をダウンロードしました");
+  }catch(err){ console.error(err); toast("ダウンロードできませんでした"); }
+});
 
 /* ---------- オフラインで使う（2026-11-26a） ----------
    一度オンラインで開くと sw.js が端末に保存し、そのあとはオフラインでも同じURLで開ける。更新はオンラインで開いたときに入る。 */
