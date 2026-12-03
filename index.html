@@ -626,6 +626,7 @@ body{border-top:10px solid var(--accent);transition:border-color .25s}
       <h3>6. 日付が変わったとき</h3>
       <ul>
         <li>この手順書は、上の「📄 手順書をダウンロード（HTML）」でファイルに保存できます。現場に置いたり、印刷したりできます。</li>
+        <li>最新の品番一覧は、設定の「品番一覧」の「📥 品番一覧をExcelでダウンロード（最新版）」で保存できます。</li>
         <li><b>オフラインで使う：</b>最初に1回、ネットにつながる場所でツールのURLを開きます。右上に「✔ オフライン対応」と出れば、そのあとはネットがなくても同じURLで開けます（ブラウザの「ホーム画面に追加」もできます）。</li>
         <li><b>更新するとき：</b>ネットにつながる場所でツールを開きます。新しい版が自動で入り、「ver ○○ に更新しました」と出ます。読取データと品番一覧はそのまま残ります。</li>
         <li>24時を過ぎると、読取データをExcelに保存してから、自動でクリアします。品番一覧は消えません。</li>
@@ -684,6 +685,8 @@ body{border-top:10px solid var(--accent);transition:border-color .25s}
     <fieldset class="soundSettings">
       <legend>品番一覧（ドラッグ＆ドロップで更新）</legend>
       <p class="note" id="partListInfo"></p>
+      <div class="row"><button type="button" id="bPartDl" class="bigBtn">📥 品番一覧をExcelでダウンロード（最新版）</button></div>
+      <p class="note">いま、このツールで使っている品番一覧をそのまま書き出します（No・コード・品番）。このExcelは、下の枠にドロップして読み込み直せます。</p>
       <div class="dropZone" id="partDrop" tabindex="0" role="button">ここに品番一覧のExcel（.xls / .xlsx）をドロップ<br><small>画面のどこに落としても読み込みます。タブレットでは、タップしてファイルを選びます</small></div>
       <input type="file" id="partFile" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <div class="partMap" id="partMap" hidden>
@@ -11021,7 +11024,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 </script>
 <script>
 "use strict";
-const VER = "2026-11-30d";
+const VER = "2026-12-03a";
 const LS_KEY = "hinban_pile_v2";
 const MAX_BLOCKS = 15;
 
@@ -13175,6 +13178,19 @@ function renderPartInfo(){
   let meta = null; try{ meta = JSON.parse(localStorage.getItem(PART_LS) || "null"); }catch(e){}
   $("partListInfo").textContent = "現在の品番一覧：" + PART_CODES.size + "品番" + (meta ? "（" + meta.name + "　" + meta.at + " に更新）" : "（ツールの一覧　" + PART_LIST_VER + "）");
 }
+/* 品番一覧をExcelでダウンロード（いま使っている一覧。No・コード・品番。読込にもそのまま使える） */
+function partListXlsx(){
+  const code = c => (c !== "" && c != null && /^\d+$/.test(String(c))) ? Number(c) : (c === "" ? null : c);
+  const rows = [["No", "コード", "品番"], ...[...PART_CODES.entries()].map(([part, c], i) => [i + 1, code(c), part])];
+  return simpleXlsx("品番一覧", rows, [8, 14, 30]);
+}
+$("bPartDl").addEventListener("click", () => {
+  try{
+    let meta = null; try{ meta = JSON.parse(localStorage.getItem(PART_LS) || "null"); }catch(e){}
+    download(partListXlsx(), "品番一覧_" + PART_CODES.size + "品番_" + (meta ? "端末の一覧" : "ver" + PART_LIST_VER) + "_" + localDateISO().replace(/-/g, "") + ".xlsx");
+    toast("品番一覧（" + PART_CODES.size + "品番）をダウンロードしました");
+  }catch(err){ console.error(err); toast("ダウンロードできませんでした"); }
+});
 async function zipEntries(buf){
   const dv = new DataView(buf), u8 = new Uint8Array(buf);
   let e = -1;
